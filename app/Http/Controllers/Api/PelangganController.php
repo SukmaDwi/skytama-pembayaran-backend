@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Pelanggan;
 use App\Models\Wilayah;
+use App\Imports\PelangganImport;
+use App\Exports\PelangganExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PelangganController extends Controller
 {
@@ -74,6 +77,27 @@ class PelangganController extends Controller
 
         return response()->json([
             'message' => 'Pelanggan berhasil dihapus'
+        ]);
+    }
+
+        // Export Excel
+    public function export()
+    {
+        return Excel::download(new PelangganExport, 'pelanggan.xlsx');
+    }
+
+    // Import Excel
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|mimes:xlsx,csv'
+        ]);
+
+        Excel::import(new PelangganImport, $request->file('file'));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data pelanggan berhasil diimport!'
         ]);
     }
 }

@@ -4,57 +4,50 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\Payment;
 
 class PaymentController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
+    
     public function store(Request $r, $id)
     {
-        $invoice = Invoice::findOrFail($id);
-
-        Payment::create([
-            'invoice_id' => $invoice->id,
-            'nominal_bayar' => $r->nominal,
-            'tanggal_bayar' => today(),
-            'metode' => $r->metode ?? 'cash'
+        $r->validate([
+            'nominal' => 'required|integer|min:1',
+            'metode' => 'required|in:cash,transfer'
         ]);
 
-        $invoice->update(['status' => 'lunas']);
+        DB::transaction(function () use ($r, $id) {
 
-        return ['message' => 'Pembayaran berhasil'];
+            $invoice = Invoice::lockForUpdate()->findOrFail($id);
+
+            $totalSebelumnya = $invoice->jumlah_bayar;
+
+            $totalSetelahBayar = $totalSebelumnya + $r->nominal;
+
+            if ($totalSetelahBayar > $invoice->nominal) {
+                abort(422, 'Pembayaran melebihi tagihan');
+            }
+
+            $sisaSetelahBayar = $invoice->nominal - $totalSetelahBayar;
+
+            // UPDATE INVOICE DULU
+            $invoice->jumlah_bayar = $totalSetelahBayar;
+            $invoice->status = $sisaSetelahBayar == 0 ? 'lunas' : 'sebagian';
+            $invoice->save();
+
+            // BARU SIMPAN PAYMENT SNAPSHOT
+            Payment::create([
+                'invoice_id' => $invoice->id,
+                'jumlah' => $r->nominal,
+                'metode' => $r->metode,
+                'tanggal_bayar' => now(),
+                'sisa_setelah_bayar' => $sisaSetelahBayar
+            ]);
+        });
+
+        return response()->json([
+            'message' => 'Pembayaran berhasil'
+        ]);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
-    }
 }

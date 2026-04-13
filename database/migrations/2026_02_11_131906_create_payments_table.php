@@ -14,9 +14,9 @@ return new class extends Migration
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('invoice_id')->constrained()->onDelete('cascade');
-            $table->integer('nominal_bayar');
-            $table->date('tanggal_bayar');
-            $table->string('metode')->nullable();
+            $table->integer('jumlah');
+            $table->enum('metode', ['cash', 'transfer']);
+            $table->timestamp('tanggal_bayar');
             $table->timestamps();
         });
     }
